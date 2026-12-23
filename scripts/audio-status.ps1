@@ -1,0 +1,20 @@
+# Read-only: volume, mute, peak level and app sessions for every active playback device.
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+[ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDE3 {}
+[ComImport,Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IEn { [PreserveSig] int EnumAudioEndpoints(int f,int m,out ICol c); }
+[ComImport,Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ICol { [PreserveSig] int GetCount(out uint n); [PreserveSig] int Item(uint i,out IDv d); }
+[ComImport,Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDv { [PreserveSig] int Activate(ref Guid i,int c,IntPtr p,[MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int a,out IntPtr p); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string s); }
+[ComImport,Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVol { void a(); void b(); void c(); void d(); void e(); [PreserveSig] int GetDb(out float v); [PreserveSig] int GetScalar(out float v); void f(); void g(); void h(); void i(); void j(); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+[ComImport,Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMet { [PreserveSig] int GetPeak(out float p); }
+[ComImport,Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMgr { void a(); void b(); [PreserveSig] int GetSessionEnumerator(out ISe e); }
+[ComImport,Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISe { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetSession(int i,[MarshalAs(UnmanagedType.IUnknown)] out object s); }
+[ComImport,Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISc { [PreserveSig] int GetState(out int s); void b(); void c(); void d(); void e(); void f(); void g(); void h(); void i(); void j(); void k(); [PreserveSig] int GetProcessId(out uint p); }
+[ComImport,Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISv { void a(); [PreserveSig] int GetVol(out float v); void c(); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+public static class Aud { public static List<string> Run(){ var r=new List<string>(); ICol c; ((IEn)new MMDE3()).EnumAudioEndpoints(0,1,out c); uint n; c.GetCount(out n);
+ for(uint i=0;i<n;i++){ IDv d; c.Item(i,out d); string id; d.GetId(out id); object o; Guid g=typeof(IVol).GUID; d.Activate(ref g,23,IntPtr.Zero,out o); float s,db,p; bool m; ((IVol)o).GetScalar(out s); ((IVol)o).GetDb(out db); ((IVol)o).GetMute(out m);
+  g=typeof(IMet).GUID; d.Activate(ref g,23,IntPtr.Zero,out o); ((IMet)o).GetPeak(out p); r.Add("DEV|"+id+"|volume="+(s*100).ToString("F0")+"% ("+db.ToString("F1")+" dB) muted="+m+" peak="+p.ToString("F4"));
+  g=typeof(IMgr).GUID; d.Activate(ref g,23,IntPtr.Zero,out o); ISe e; ((IMgr)o).GetSessionEnumerator(out e); int k; e.GetCount(out k);
+  for(int j=0;j<k;j++){ object x; e.GetSession(j,out x); uint pid; ((ISc)x).GetProcessId(out pid); int st; ((ISc)x).GetState(out st); float v; bool mm; ((ISv)x).GetVol(out v); ((ISv)x).GetMute(out mm); float pk; ((IMet)x).GetPeak(out pk); r.Add("APP|"+pid+"|state="+(st==1?"active":st==0?"inactive":"expired")+" volume="+(v*100).ToString("F0")+"% muted="+mm+" peak="+pk.ToString("F4")); } } return r; } }
+'@
+[Aud]::Run() | ForEach-Object { $f=$_ -split '\|'; if($f[0] -eq 'DEV'){ "`n$((Get-PnpDevice -InstanceId "SWD\MMDEVAPI\$($f[1])").FriendlyName): $($f[2])" } else { "   $((Get-Process -Id $f[1] -ErrorAction SilentlyContinue).ProcessName) [$($f[1])]: $($f[2])" } }
