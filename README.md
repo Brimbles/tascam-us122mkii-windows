@@ -50,8 +50,34 @@ Windows and Live are both kept at 48000 Hz. Other combinations weren't tested.
   `0x88890004` (`AUDCLNT_E_DEVICE_INVALIDATED`). Later ones were fine.
 - **Browser silent all the time:** check its output in Settings → System →
   Sound → Volume mixer. It may be going to a different device.
+- **Every app silent, videos stuck at 0:00, music players won't start:** the
+  TASCAM's Windows output has jammed. See below.
 - **Crackling:** try a buffer of 256 samples, from Hardware Setup in Live's
   audio settings.
+
+## When the Windows output jams
+
+Seen once, on 2026-12-30. Windows showed the TASCAM as working and unmuted, but
+nothing played through it. YouTube sat at 0:00 and a local music player wouldn't
+start. The Realtek output was fine.
+
+To check for it, run `scripts\beep-test.ps1`. A jammed output reports `STALLED`
+and `played 0.00 s of 9 s`.
+
+**Fix:** unplug the TASCAM's own USB cable, wait 5 seconds, plug it back in and
+reload the browser tab. Then check Live is still at 48000 Hz.
+
+These didn't clear it:
+
+- Setting Live back to 48000 Hz
+- Turning off Live's audio engine
+
+The cause isn't confirmed. There are two suspects:
+
+- The TASCAM connected while the laptop was in standby with its lid closed.
+- Live opened at 44100 Hz while Windows was at 48000 Hz. Live had gone back to
+  44100 Hz after updating from 12.4.16 to 12.4.17, so check the sample rate
+  after an update.
 
 ## Scripts
 
